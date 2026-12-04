@@ -1,3 +1,36 @@
+# Extracteur météo (projet Configuration d'un poste de travail, groupe 5)
+
+## Objectif du projet
+
+Script Shell qui récupère périodiquement, avec le service wttr.in, la température actuelle d'une ville et la prévision du lendemain, puis enregistre chaque relevé sur une seule ligne dans un fichier texte (ou JSON). Le travail est suivi avec Git : une branche et un tag par version.
+
+## Exécution
+
+```bash
+chmod +x Extracteur_Meteo.sh
+./Extracteur_Meteo.sh                # Toulouse par défaut
+./Extracteur_Meteo.sh Paris          # ville passée en argument
+./Extracteur_Meteo.sh -a Paris       # archive aussi dans meteo_AAAAMMJJ.txt
+./Extracteur_Meteo.sh -j Paris       # enregistre en JSON dans meteo.json
+./Extracteur_Meteo.sh -h             # aide
+```
+
+Fichiers produits : `meteo.txt` (ou `meteo.json`), `meteo_AAAAMMJJ.txt` (ou `.json`) avec `-a`, et `meteo_error.log` en cas d'erreur.
+
+## Automatisation avec cron
+
+1. Ouvrir la table des tâches : `crontab -e`.
+2. Ajouter la ligne suivante (exécution toutes les heures) en remplaçant le chemin :
+
+   `0 * * * * cd /chemin/vers/le/depot && bash Extracteur_Meteo.sh`
+
+   Les 5 champs sont : minute, heure, jour du mois, mois, jour de la semaine. Une étoile `*` signifie « à chaque » ; par exemple, `*/30 * * * *` lance le script toutes les 30 minutes. Le `cd` est nécessaire parce que cron n'exécute pas le script dans le dossier du projet.
+3. Enregistrer et quitter l'éditeur.
+4. Vérifier avec `crontab -l`, puis consulter `meteo.txt` quelques minutes plus tard.
+5. Pour arrêter la tâche : `crontab -e`, puis supprimer la ligne.
+
+Sous Windows (WSL), cron ne démarre pas automatiquement : il faut lancer `sudo service cron start`.
+
 ## Dépôt distant
 
 https://github.com/enzobrusaud2007-crypto/projet_Extraction_de_donn-es
@@ -43,7 +76,7 @@ Exemple de ligne obtenue : [2026-11-03 - 12:41 - Toulouse : 17°C - 19°C].
 
 Correctif apporté ensuite : sur la ligne de demain, le premier nombre rencontré était celui de la colonne du matin, et non celui de midi. Le script prend maintenant la température de midi (voir Version 3).
 
-Tag : v1.0.
+Tag : v1.
 
 ## Solution implémentée : Version 2 (automatisation périodique)
 
@@ -70,7 +103,7 @@ Tests du 05/11 (l'option s'appelait alors `-h`) :
 
 ## Solution Variante 1 : Informations supplémentaires (vent et visibilité)
 
-- **Extraction** : on lit les 7 premières lignes de `meteo_brut.txt` (`head -n 7`) pour récupérer les données actuelles sans toucher aux prévisions. Le vent est extrait avec `grep -o -E "[0-9]+ km/h"` et la visibilité avec `grep -o -E "[0-9]+ km([^/]|$)"` (pour éviter de reprendre le vent). Si une donnée manque, on met `N/A`.
+- **Extraction** : on lit les 7 premières lignes de `meteo_brut.txt` (`head -n 7`) pour récupérer les données actuelles sans toucher aux prévisions. Le vent est extrait avec `grep -o -E "[0-9]+ km/h"` et la visibilité avec `grep -o -E "[0-9]+ km([^/]|$)"` (pour éviter de reprendre le vent). Si une donnée manque, on met `N/A`. L'humidité, demandée par le sujet, n'apparaît pas dans la sortie texte par défaut de wttr.in (seule la probabilité de pluie y figure) ; comme le sujet impose de travailler uniquement sur ce format texte, elle est indiquée « non disponible » plutôt que récupérée avec un autre format.
 - **Format** : la ligne enregistrée devient `[Date] - [Heure] - Ville : [Temp. actuelle] - [Prévision] - Vent : [Vent] - Visibilité : [Visibilité]`.
 - **Options** : `-h` affiche l'aide et `-a` remplace l'ancien `-h` de la V3 pour archiver dans `meteo_$(date "+%Y%m%d").txt`.
 
