@@ -41,7 +41,7 @@ Le script suit les quatre étapes du sujet :
 
 Exemple de ligne obtenue : [2026-11-03 - 12:41 - Toulouse : 17°C - 19°C].
 
-Limite connue : sur la ligne de demain, le premier nombre rencontré est celui de la colonne du matin, et non celui de midi. Ce point a été corrigé dans la version 3 (voir plus haut).
+Correctif apporté ensuite : sur la ligne de demain, le premier nombre rencontré était celui de la colonne du matin, et non celui de midi. Le script prend maintenant la température de midi (voir Version 3).
 
 Tag : v1.0.
 
@@ -50,23 +50,23 @@ Tag : v1.0.
 Par rapport à la V1, le script garde les quatre étapes et ajoute trois éléments :
 
 Ville par défaut : le test if [ -z "$ville" ] ne s’arrête plus avec une erreur, il affecte ville="Toulouse". ./Extracteur_Meteo.sh fonctionne donc sans argument, et ./Extracteur_Meteo.sh Paris utilise toujours la ville donnée.
-Tâche cron : Windows n’ayant pas cron, la tâche a été configurée sous WSL (Ubuntu) avec crontab -e. La ligne 0 * * * * cd /chemin/vers/le/depot && bash Extracteur_Meteo.sh lance le script toutes les heures et ajoute un relevé à meteo.txt. Le cd est nécessaire, car cron n’exécute pas le script depuis le dossier du projet. Le service doit être démarré avec sudo service cron start. Pour le test, la tâche a d’abord été lancée chaque minute (* * * * *), puis passée à une exécution par heure. Vérification : crontab -l et lecture de meteo.txt [captures d’écran à joindre].
+Tâche cron : Windows n’ayant pas cron, la tâche a été configurée sous WSL (Ubuntu) avec crontab -e. La ligne 0 * * * * cd /chemin/vers/le/depot && bash Extracteur_Meteo.sh lance le script toutes les heures et ajoute un relevé à meteo.txt. Le cd est nécessaire, car cron n’exécute pas le script depuis le dossier du projet. Le service doit être démarré avec sudo service cron start. Pour le test, la tâche a d’abord été lancée chaque minute (* * * * *), puis passée à une exécution par heure. Vérification : crontab -l, puis lecture de meteo.txt.
 README : il explique l’objectif du projet, l’exécution du script (avec la ville par défaut) et la configuration pas à pas d’une tâche cron (voir la section « Automatisation avec cron » ci-dessus).
 
 Tag : v2.0.
 
-## Solution implémentée : Version 3 (gestion d'historique) 
+## Solution implémentée : Version 3 (gestion d'historique)
 
-Utilisation : `./Extracteur_Meteo.sh [-h] [ville]` (après `chmod +x Extracteur_Meteo.sh`) ou `bash Extracteur_Meteo.sh [-h] [ville]`. Sans ville, le script prend Toulouse. L'option `-h` archive le relevé dans le fichier du jour.
+Utilisation : `./Extracteur_Meteo.sh [-a] [ville]` (après `chmod +x Extracteur_Meteo.sh`) ou `bash Extracteur_Meteo.sh [-a] [ville]`. Sans ville, le script prend Toulouse.
 
-- **Prévision du lendemain** : les colonnes de wttr.in sont séparées par `│` et non par `|`, donc `cut -d"|"` ne découpait rien et renvoyait la température du matin. On extrait maintenant les 4 températures de la ligne de demain avec `grep -o -E "[-+]?[0-9]+(\([-+]?[0-9]+\))? °C"`, puis on garde celle de midi avec `head -2 | tail -1`.
-- **Variante 3 (erreurs et logs)** : si wttr.in est injoignable, si la ville est inconnue (`curl -f`) ou si la réponse n'a pas de température, un message horodaté `[AAAA-MM-JJ HH:MM:SS] ERREUR` est ajouté à `meteo_error.log`, et le script s'arrête avec le code 1.
+- **Historique** : avec l'option d'archivage, la ligne est aussi ajoutée à `meteo_$(date "+%Y%m%d").txt`, ce qui donne un fichier par jour ; chaque exécution ajoute une ligne au fichier de la journée. Cette option s'appelait d'abord `-h` ; elle a été renommée `-a` dans la variante 1, quand `-h` est devenu l'aide.
+- **Correctifs** : le `$` manquait devant `fichier_historique`, et `rm -f` a été retiré : il n'est pas autorisé, et `>` écrase déjà le fichier brut.
+- **Prévision du lendemain** : les colonnes de wttr.in sont séparées par `│` et non par `|`, donc `cut -d"|"` ne découpait rien et renvoyait la température du matin. On extrait maintenant les 4 températures de la ligne de demain avec `grep -o -E`, puis on garde celle de midi avec `head -2 | tail -1`.
 
-Tests du 05/11 :
+Tests du 05/11 (l'option s'appelait alors `-h`) :
 - `Toulouse` donne `7°C - 14°C`.
 - `Yakutsk` donne `-15°C - -18°C` (températures négatives).
 - `-h "Saint Petersburg"` crée bien le fichier du jour.
-- `Zzqxwvlk` écrit une erreur horodatée dans `meteo_error.log`.
 
 ## Solution Variante 1 : Informations supplémentaires (vent et visibilité)
 
@@ -82,6 +82,14 @@ Tests du 05/11 :
 - **Archivage** : combiné avec `-a`, le script archive directement dans un fichier `.json` du jour (`meteo_$(date "+%Y%m%d").json`).
 
   
-## Solution Variante 3 : Ajouter une Gestion des erreurs et des logs
+## Solution Variante 3 : Gestion des erreurs et des logs
 
-- **V3 (historique)** : avec `-h`, la ligne est ajoutée à `meteo_$(date "+%Y%m%d").txt`, ce qui donne un fichier par jour. Le `$` manquait devant `fichier_historique`, et `rm -f` a été retiré : il n'est pas autorisé, et `>` écrase déjà le fichier brut.
+- Si wttr.in est injoignable, si la ville est inconnue (`curl -f`) ou si la réponse n'a pas de température, un message horodaté `[AAAA-MM-JJ HH:MM:SS] ERREUR (ville) : message` est ajouté à `meteo_error.log`, et le script s'arrête avec le code 1.
+- Test : `Zzqxwvlk` (ville inconnue) écrit une erreur horodatée dans `meteo_error.log`.
+
+## Script final
+
+`Extracteur_Meteo.sh [-a] [-j] [-h] [ville]` réunit toutes les versions et les trois variantes :
+- `-a` : archive dans le fichier du jour ;
+- `-j` : écrit en JSON dans `meteo.json` ;
+- `-h` : affiche l'aide.
